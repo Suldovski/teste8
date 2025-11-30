@@ -22,9 +22,6 @@ var app = builder.Build();
 
 app.UseCors("AllowAll");
 
-// Variável global para controle de estoque de pneus
-var pneusVendidos = 0;
-
 // POST /api/os/abrir - Abertura de OS
 app.MapPost("/api/os/abrir", async (AppDataContext context, OrdemServico os) =>
 {
@@ -48,15 +45,28 @@ app.MapPatch("/api/os/lancamento/{id}", async (AppDataContext context, int id, L
     if (os == null)
         return Results.NotFound("Ordem de Serviço não encontrada");
     
-    // Validação de estoque de pneus
+    // Validação de estoque de pneus - conta no banco de dados
     if (request.Tipo == "Peca" && request.NomeItem.ToLower().Contains("pneu"))
     {
-        if (pneusVendidos >= 4)
+        var totalPneusVendidos = await context.ItensLancados
+            .Where(i => i.Tipo == "Peca" && i.NomeItem.ToLower().Contains("pneu"))
+            .CountAsync();
+        
+        if (totalPneusVendidos >= 4)
             return Results.BadRequest("Sem estoque");
-        pneusVendidos++;
     }
     
-    // Atualização dos totais
+    // Registra o item lançado
+    var itemLancado = new ItemLancado
+    {
+        OrdemServicoId = id,
+        Tipo = request.Tipo,
+        NomeItem = request.NomeItem,
+        Valor = request.Valor
+    };
+    context.ItensLancados.Add(itemLancado);
+    
+    // Atualização dos totais - Separação correta de Peças vs Serviços
     if (request.Tipo == "Peca")
     {
         os.TotalPecas += request.Valor;
@@ -66,6 +76,7 @@ app.MapPatch("/api/os/lancamento/{id}", async (AppDataContext context, int id, L
         os.TotalServicos += request.Valor;
     }
     
+    // Cálculo do total geral
     os.TotalGeral = os.TotalPecas + os.TotalServicos;
     os.Status = "Em Orçamento";
     
@@ -143,6 +154,16 @@ app.MapGet("/api/os/{id}", async (AppDataContext context, int id) =>
         return Results.NotFound("Ordem de Serviço não encontrada");
     
     return Results.Ok(os);
+});
+
+// GET /api/os/{id}/itens - Listar itens de uma OS
+app.MapGet("/api/os/{id}/itens", async (AppDataContext context, int id) =>
+{
+    var itens = await context.ItensLancados
+        .Where(i => i.OrdemServicoId == id)
+        .ToListAsync();
+    
+    return Results.Ok(itens);
 });
 
 app.Run("http://localhost:5000");

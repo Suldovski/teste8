@@ -53,10 +53,11 @@ function Orcamento() {
       })
       
       if (response.ok) {
-        setMensagem('Item adicionado com sucesso!')
+        const data = await response.json()
+        setMensagem(`Item "${nomeItem}" adicionado! Novo total: R$ ${data.totalGeral.toFixed(2)}`)
         setNomeItem('')
         setValor('')
-        carregarOrdens()
+        await carregarOrdens()
       } else {
         const erro = await response.text()
         setMensagem(`Erro: ${erro}`)
@@ -91,7 +92,7 @@ function Orcamento() {
           </thead>
           <tbody>
             {ordens.map(os => (
-              <tr key={os.id}>
+              <tr key={os.id} style={osSelecionada === os.id ? {backgroundColor: '#ffff99'} : {}}>
                 <td>{os.id}</td>
                 <td>{os.cliente}</td>
                 <td>{os.placa}</td>
@@ -101,7 +102,7 @@ function Orcamento() {
                 <td>{os.status}</td>
                 <td>
                   <button onClick={() => setOsSelecionada(os.id)}>
-                    Selecionar
+                    {osSelecionada === os.id ? 'Selecionada' : 'Selecionar'}
                   </button>
                 </td>
               </tr>
